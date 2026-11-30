@@ -2,6 +2,17 @@
 
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версии — [SemVer](https://semver.org/lang/ru/).
 
+## [Unreleased]
+
+### Добавлено
+- Плагин app 3.13.0, «Сборка → Пайплайн»: пост-шаг «Заливка в Unity Play» (`unity-play-upload`). Заливает
+  WebGL-сборку в Unity Play тем же протоколом, что встроенное окно «Publish to Unity Play» (Unity 6000.6):
+  новой игрой или обновлением игры, выбранной из списка аккаунта прямо в настройках шага. Настройки у каждого
+  профиля свои (например, GD-сборка с паролем и публичная — в разные игры); предупреждение, если два профиля
+  обновляют одну игру. Новая игра после первой заливки по желанию запоминается, и профиль дальше её обновляет.
+  Вход — Unity-аккаунт редактора (`CloudProjectSettings.accessToken`), ключей нет. API недокументированный —
+  при обновлении Unity сверять с `UnityEditor.WebGL.UnityPlay.UnityPlayApi`.
+
 ## [2.0.0-pre.16]
 
 Nexus Daemon 0.6.0. Плагины: signal-timeline 2.1, ecs-world-tracker 1.3, workspace 1.4, logs 1.1, database 1.1.

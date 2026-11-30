@@ -1,0 +1,660 @@
+// ============================================================
+//  UnityPlayUploadStep.cs — пост-шаг: заливка WebGL-сборки в Unity Play (https://play.unity.com)
+//  как новой игры или обновлением существующей — без окна «Publish to Unity Play».
+//
+//  Протокол повторяет встроенное окно редактора (UnityEditor.WebGL.Extensions,
+//  UnityEditor.WebGL.UnityPlay.UnityPlayApi, Unity 6000.6). Публичного API нет — при обновлении
+//  Unity сверять с ним:
+//    • заголовки: Authorization: Bearer <токен Unity-аккаунта редактора>, X-Requested-With: XMLHTTPREQUEST;
+//    • GET  /api/v1/games/list/by-user/me?skip=0&limit=20 → { results: [{ unityProjectId, name, updatedAt, thumbnailUrl }] };
+//    • POST /api/webgl/upload, multipart: title, buildGUID (окно шлёт UNDEFINED_GUID), projectId (только при
+//      обновлении — unityProjectId игры), file (zip, application/zip) → { key, error };
+//    • GET  /api/webgl/progress?key=<key> → { progress (0..100), url, error } — опрос, пока не 100.
+//  Архив — как у окна (7-Zip «a -tzip zip <папка>»): папка сборки целиком, верхним каталогом; рядом с
+//  index.html кладётся ProjectVersion.txt (окно делает так же — по нему сервер узнаёт версию Unity).
+//  Лимит архива — 1 ГБ (k_MaximumZipFileSizeBytes окна).
+//
+//  Токен — CloudProjectSettings.accessToken: тот же вход в Unity-аккаунт, что у окна. Ключей и личных
+//  файлов нет. Настройки общие (build-config.json) и у каждого профиля свои: профиль GD обновляет
+//  одну игру, релизный — другую.
+//
+//  «Новая игра» после первой заливки по желанию запоминается: шаг находит её в списке и переписывает
+//  СВОЮ запись в build-config.json (по slot — метке записи, её ставит UI настроек) на «обновлять эту игру».
+// ============================================================
+
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Exerussus.AppCore;
+using Exerussus.AppCore.Editor.Build;
+using Exerussus.Nexus.Abstractions;
+using Newtonsoft.Json.Linq;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Exerussus.Nexus.Pages.App
+{
+    [BuildStep(StepId, "Заливка в Unity Play", BuildStage.Post,
+        Description = "Заливает WebGL-сборку в Unity Play: новой игрой или обновлением выбранной. У каждого профиля своя игра. Вход — Unity-аккаунт редактора, ключей нет.")]
+    internal sealed class UnityPlayUploadStep : BuildStep<UnityPlayUploadStep.Settings>
+    {
+        internal const string StepId      = "unity-play-upload";
+        internal const long   MaxZipBytes = 1L << 30;   // 1 ГБ — лимит окна Unity
+        private  const string ZipName     = "UnityPlayBuild.zip";
+
+        [Serializable]
+        internal sealed class Settings
+        {
+            // метка записи в пайплайне профиля — по ней шаг находит свою запись в build-config.json
+            public string slot = "";
+
+            // --- куда ---
+            public bool   updateExisting = false;
+            public string projectId      = "";            // unityProjectId игры на Unity Play
+            public string gameName       = "";            // название игры (для лога и UI; при обновлении уходит как title)
+
+            // --- новая игра ---
+            public string titleTemplate   = "{product}";
+            public bool   rememberNewGame = true;         // после первой заливки — обновлять эту игру
+
+            // --- после заливки ---
+            public bool   openBrowser    = true;
+            public int    timeoutMinutes = 15;
+        }
+
+        // ============================================================ выполнение
+
+        protected override void Execute(BuildStepContext ctx, Settings s)
+        {
+            if (ctx.Target != BuildTarget.WebGL)
+            {
+                var skip = $"Unity Play: цель сборки {ctx.Target}, а не WebGL — заливка пропущена.";
+                ctx.Log(skip);
+                Debug.LogWarning("[Build] " + skip);
+                return;
+            }
+            if (s.updateExisting && string.IsNullOrWhiteSpace(s.projectId))
+                throw new InvalidOperationException("Unity Play: включено обновление, но игра не выбрана — выберите её в настройках шага.");
+
+            var token = CloudProjectSettings.accessToken;
+            if (string.IsNullOrEmpty(token))
+                throw new InvalidOperationException("Unity Play: редактор не вошёл в Unity-аккаунт (Account в правом верхнем углу → Sign in).");
+
+            var dir = ctx.OutputDirectory;
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) throw new DirectoryNotFoundException($"Unity Play: папка сборки не найдена: {dir}");
+            if (!File.Exists(Path.Combine(dir, "index.html"))) throw new InvalidOperationException($"Unity Play: в папке сборки нет index.html — {dir}");
+
+            CopyProjectVersion(dir);
+
+            var title = s.updateExisting && !string.IsNullOrWhiteSpace(s.gameName)
+                ? s.gameName.Trim()
+                : SanitizeTitle(BuildTokens.Expand(s.titleTemplate, ctx, DateTime.Now));
+            var projectId = s.updateExisting ? s.projectId.Trim() : "";
+
+            var zip = Path.Combine(Path.GetTempPath(), $"unityplay-{Guid.NewGuid():N}", ZipName);
+            try
+            {
+                var (files, size) = PackBuild(dir, zip);
+                var zipSize = new FileInfo(zip).Length;
+                ctx.Log($"Unity Play: архив — {files} файл(ов), {ZipStep.FormatSize(size)} → {ZipStep.FormatSize(zipSize)}");
+                if (zipSize > MaxZipBytes)
+                    throw new InvalidOperationException($"Unity Play: архив {ZipStep.FormatSize(zipSize)} больше лимита {ZipStep.FormatSize(MaxZipBytes)}.");
+
+                ctx.Log(s.updateExisting
+                    ? $"Unity Play: обновление игры «{title}» ({projectId})"
+                    : $"Unity Play: новая игра «{title}»");
+
+                var job = new UnityPlayJob(token);
+                var task = Task.Run(() => job.RunAsync(zip, title, projectId, !s.updateExisting,
+                                                       TimeSpan.FromMinutes(Math.Max(1, s.timeoutMinutes))));
+                Pump(task, job, ctx, Math.Max(1, s.timeoutMinutes));
+
+                if (!string.IsNullOrEmpty(job.Url)) ctx.Log("Unity Play: страница игры — " + job.Url);
+                else ctx.Log("Unity Play: готово (ссылку сервер не вернул — игра в списке на play.unity.com).");
+
+                if (!s.updateExisting && s.rememberNewGame) RememberNewGame(ctx, s, job.CreatedGame);
+
+                if (s.openBrowser && !string.IsNullOrEmpty(job.Url) && !Application.isBatchMode)
+                    Application.OpenURL(job.Url);
+            }
+            finally
+            {
+                try { Directory.Delete(Path.GetDirectoryName(zip), true); } catch (Exception) { /* временная папка */ }
+            }
+        }
+
+        /// <summary>«Новая игра» → «обновлять её»: правим свою запись (по slot) прямо в build-config.json.</summary>
+        private static void RememberNewGame(BuildStepContext ctx, Settings s, UnityPlayGame game)
+        {
+            if (game == null)
+            {
+                ctx.Log("Unity Play: новую игру не удалось найти в списке — выберите её в настройках шага вручную, иначе следующая сборка снова создаст новую.");
+                return;
+            }
+            if (string.IsNullOrEmpty(s.slot))
+            {
+                ctx.Log($"Unity Play: игра «{game.Name}» создана, но запись шага без метки (настройки шага ещё не открывались) — выберите игру в настройках вручную.");
+                return;
+            }
+
+            var config = JsonStore.Load<BuildConfig>(AppCorePaths.BuildConfigPath);
+            foreach (var p in config.pipelines)
+            foreach (var e in p.steps)
+            {
+                if (e == null || e.id != StepId) continue;
+                var other = Parse(e.settingsJson);
+                if (other.slot != s.slot) continue;
+
+                other.updateExisting = true;
+                other.projectId      = game.Id;
+                other.gameName       = game.Name;
+                e.settingsJson       = JsonUtility.ToJson(other);
+                JsonStore.SaveAsset(AppCorePaths.BuildConfigPath, config);
+                ctx.Log($"Unity Play: профиль теперь обновляет игру «{game.Name}» ({game.Id}).");
+                return;
+            }
+            ctx.Log("Unity Play: запись шага в build-config.json не найдена — выберите игру в настройках вручную.");
+        }
+
+        /// <summary>Как окно Unity: ProjectSettings/ProjectVersion.txt рядом с index.html.</summary>
+        private static void CopyProjectVersion(string dir)
+        {
+            var src = Path.Combine(GitInfo.ProjectRoot, "ProjectSettings", "ProjectVersion.txt");
+            if (File.Exists(src)) File.Copy(src, Path.Combine(dir, "ProjectVersion.txt"), true);
+        }
+
+        /// <summary>Папка сборки целиком, верхним каталогом (как 7-Zip у окна), без служебных папок Unity.</summary>
+        private static (int files, long size) PackBuild(string dir, string zipPath)
+        {
+            var masks = ZipStep.ParseMasks(ZipStep.DefaultExcludeMasks);
+            var root = Path.GetFullPath(dir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var top = Path.GetFileName(root);
+            Directory.CreateDirectory(Path.GetDirectoryName(zipPath));
+
+            int count = 0;
+            long total = 0;
+            var batch = Application.isBatchMode;
+            try
+            {
+                using (var stream = new FileStream(zipPath, FileMode.CreateNew, FileAccess.Write))
+                using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, false, Encoding.UTF8))
+                {
+                    foreach (var full in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+                    {
+                        var rel = full.Substring(root.Length + 1).Replace('\\', '/');
+                        if (ZipStep.IsExcluded(rel, masks)) continue;
+                        if (!batch && count % 16 == 0) EditorUtility.DisplayProgressBar("Unity Play: архив", rel, 0f);
+                        var entry = zip.CreateEntry(top + "/" + rel, System.IO.Compression.CompressionLevel.Optimal);
+                        using (var src = File.OpenRead(full))
+                        using (var dst = entry.Open())
+                            src.CopyTo(dst);
+                        total += new FileInfo(full).Length;
+                        count++;
+                    }
+                }
+            }
+            finally
+            {
+                if (!batch) EditorUtility.ClearProgressBar();
+            }
+            if (count == 0) throw new IOException("Unity Play: нечего архивировать — папка сборки пуста.");
+            return (count, total);
+        }
+
+        /// <summary>Ждём задачу на главном потоке: лог и прогресс-бар — только отсюда. Отмена в баре — честная.</summary>
+        private static void Pump(Task task, UnityPlayJob job, BuildStepContext ctx, int timeoutMinutes)
+        {
+            var deadline = DateTime.UtcNow.AddMinutes(timeoutMinutes + 30);   // заливка большого архива + обработка
+            var batch = Application.isBatchMode;
+            try
+            {
+                while (!task.Wait(200))
+                {
+                    while (job.Lines.TryDequeue(out var line)) ctx.Log("Unity Play: " + line);
+                    if (DateTime.UtcNow > deadline) { job.Cancel(); throw new TimeoutException("Unity Play: шаг не уложился во время и остановлен."); }
+                    if (!batch && EditorUtility.DisplayCancelableProgressBar("Unity Play", job.Phase, job.Progress))
+                    {
+                        job.Cancel();
+                        throw new OperationCanceledException("Unity Play: заливка прервана вручную.");
+                    }
+                }
+                while (job.Lines.TryDequeue(out var line)) ctx.Log("Unity Play: " + line);
+                if (task.IsFaulted)
+                {
+                    var inner = task.Exception?.InnerException ?? task.Exception;
+                    throw inner is InvalidOperationException || inner is OperationCanceledException || inner is TimeoutException
+                        ? inner
+                        : new InvalidOperationException("Unity Play: " + inner?.Message, inner);
+                }
+            }
+            finally
+            {
+                if (!batch) EditorUtility.ClearProgressBar();
+            }
+        }
+
+        /// <summary>Как UnityPlayUtils.SanitizeGameTitle: пусто → «Untitled».</summary>
+        internal static string SanitizeTitle(string title)
+        {
+            title = (title ?? "").Trim();
+            return title.Length == 0 ? "Untitled" : title;
+        }
+
+        internal static Settings Parse(string json)
+        {
+            var s = new Settings();
+            if (string.IsNullOrEmpty(json)) return s;
+            try { JsonUtility.FromJsonOverwrite(json, s); }
+            catch (Exception) { /* битая запись — как пустая */ }
+            return s;
+        }
+
+        // ============================================================ UI
+
+        // Список игр живёт между перерисовками вкладки (она пересобирает UI на каждое изменение).
+        private static List<UnityPlayGame> s_Games;
+        private static string              s_GamesError;
+        private static DateTime            s_GamesAt;
+        private static bool                s_Fetching;
+        private static event Action        GamesChanged;
+
+        protected override VisualElement BuildSettingsUI(Settings s, Action changed, IBuildStepHost host)
+        {
+            var kit = AppStepHost.Kit(host);
+            if (string.IsNullOrEmpty(s.slot))
+            {
+                s.slot = Guid.NewGuid().ToString("N");
+                changed();
+            }
+
+            var root = new VisualElement();
+
+            // --- вход ---
+            var loggedIn = !string.IsNullOrEmpty(CloudProjectSettings.accessToken);
+            root.Add(loggedIn
+                ? kit.Hint($"Вход: {(string.IsNullOrEmpty(CloudProjectSettings.userName) ? "Unity-аккаунт" : CloudProjectSettings.userName)}. Заливка идёт от этого аккаунта.")
+                : kit.Status(StatusKind.Warning, "Редактор не вошёл в Unity-аккаунт", "Account в правом верхнем углу редактора → Sign in. Без входа шаг упадёт."));
+
+            // --- куда ---
+            root.Add(Section(kit, "Куда"));
+            var modes = new List<string> { "Новая игра", "Обновить существующую" };
+            root.Add(kit.Labeled("Режим", kit.Dropdown(null, modes, s.updateExisting ? 1 : 0, i =>
+            {
+                var update = i == 1;
+                if (update == s.updateExisting) return;
+                s.updateExisting = update;
+                changed();
+                GamesChanged?.Invoke();
+            }), 130f));
+
+            var games = new VisualElement();
+            root.Add(games);
+
+            void RenderGames()
+            {
+                games.Clear();
+                if (!s.updateExisting)
+                {
+                    games.Add(Field(kit, "Название", s.titleTemplate, v => { s.titleTemplate = v; changed(); GamesChanged?.Invoke(); }));
+                    games.Add(kit.Hint(BuildTokens.Help + ". Сейчас: «" + SanitizeTitle(BuildTokens.Preview(s.titleTemplate)) + "»."));
+                    games.Add(kit.Check("После первой заливки обновлять созданную игру", s.rememberNewGame, v => { s.rememberNewGame = v; changed(); }));
+                    games.Add(kit.Hint("Шаг найдёт новую игру в списке и переключит этот профиль на «Обновить существующую» — следующие сборки не будут плодить копии."));
+                    return;
+                }
+
+                var bar = kit.Row();
+                bar.style.marginTop = 4f;
+                bar.Add(kit.Btn(NexusRole.Common, s_Fetching ? "Загрузка…" : "Обновить список", () => FetchGames(kit), small: true));
+                var stamp = s_Games == null ? (s_GamesError == null ? "список ещё не загружен" : "")
+                                            : $"{s_Games.Count} игр(ы), загружено в {s_GamesAt:HH:mm}";
+                if (stamp.Length > 0) bar.Add(kit.Faint(stamp));
+                games.Add(bar);
+                if (s_GamesError != null) games.Add(kit.Status(StatusKind.Error, s_GamesError));
+
+                if (s_Games != null)
+                {
+                    if (s_Games.Count == 0) games.Add(kit.Faint("У аккаунта ещё нет опубликованных игр — начните с «Новая игра»."));
+                    foreach (var g in s_Games)
+                    {
+                        var game = g;
+                        var selected = game.Id == s.projectId;
+                        var row = kit.ListRow(() =>
+                        {
+                            if (s.projectId == game.Id && s.gameName == game.Name) return;
+                            s.projectId = game.Id;
+                            s.gameName  = game.Name;
+                            changed();
+                            GamesChanged?.Invoke();
+                        }, selected);
+                        row.Add(kit.Dot(selected ? NexusToken.Accent : NexusToken.TextFaint));
+                        var name = kit.Text(game.Name);
+                        name.style.flexGrow = 1;
+                        row.Add(name);
+                        row.Add(kit.Faint(game.UpdatedAt.HasValue ? game.UpdatedAt.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm") : "—"));
+                        games.Add(row);
+                    }
+                }
+
+                if (string.IsNullOrEmpty(s.projectId))
+                    games.Add(kit.Status(StatusKind.Warning, "Игра не выбрана — сборка упадёт на этом шаге."));
+                else
+                {
+                    var known = s_Games == null || s_Games.Any(g => g.Id == s.projectId);
+                    games.Add(known
+                        ? kit.Hint($"Обновляется: «{s.gameName}» ({s.projectId}).")
+                        : kit.Status(StatusKind.Warning, $"Выбранной игры «{s.gameName}» нет в списке аккаунта", "Удалена или залита другим аккаунтом — выберите игру заново."));
+
+                    var conflicts = ConflictingProfiles(s);
+                    if (conflicts.Count > 0)
+                        games.Add(kit.Status(StatusKind.Warning, "Эту же игру обновляет профиль: " + string.Join(", ", conflicts),
+                            "Сборки разных профилей будут перезаписывать друг друга (например, GD-сборка с паролем — публичную)."));
+                }
+            }
+
+            Action onGames = () => { if (games.panel != null) RenderGames(); };
+            games.RegisterCallback<AttachToPanelEvent>(_ => GamesChanged += onGames);
+            games.RegisterCallback<DetachFromPanelEvent>(_ => GamesChanged -= onGames);
+            RenderGames();
+            if (s.updateExisting && s_Games == null && s_GamesError == null && loggedIn) FetchGames(kit);
+
+            // --- после заливки ---
+            root.Add(Section(kit, "После заливки"));
+            root.Add(kit.Check("Открыть страницу игры в браузере", s.openBrowser, v => { s.openBrowser = v; changed(); }));
+            root.Add(kit.Hint("У новой игры на странице Unity Play завершается публикация (описание, обложка)."));
+            root.Add(Field(kit, "Таймаут обработки, мин", s.timeoutMinutes.ToString(), v =>
+            {
+                if (int.TryParse(v, out var n) && n > 0) { s.timeoutMinutes = n; changed(); }
+            }));
+            root.Add(kit.Hint("Шаг работает только для WebGL; у других целей он пропускается с предупреждением. Ставьте его последним: заливка идёт после всех остальных пост-шагов."));
+            return root;
+        }
+
+        private static async void FetchGames(AppKit kit)
+        {
+            if (s_Fetching) return;
+            var token = CloudProjectSettings.accessToken;
+            if (string.IsNullOrEmpty(token))
+            {
+                s_GamesError = "Редактор не вошёл в Unity-аккаунт.";
+                GamesChanged?.Invoke();
+                return;
+            }
+
+            s_Fetching = true;
+            GamesChanged?.Invoke();
+            try
+            {
+                var list = await Task.Run(() => new UnityPlayApi(token).ListGamesAsync(CancellationToken.None));
+                s_Games = list;
+                s_GamesError = null;
+                s_GamesAt = DateTime.Now;
+                kit.Context.SetStatus($"Unity Play: игр в аккаунте — {list.Count}", StatusKind.Ok);
+            }
+            catch (Exception ex)
+            {
+                s_GamesError = ex.Message;
+                kit.Context.SetStatus(ex.Message, StatusKind.Error);
+            }
+            finally
+            {
+                s_Fetching = false;
+                GamesChanged?.Invoke();
+            }
+        }
+
+        /// <summary>Другие профили, чей шаг (включённый) обновляет ту же игру. Читается с диска — может отставать на полсекунды.</summary>
+        private static List<string> ConflictingProfiles(Settings s)
+        {
+            var result = new List<string>();
+            if (!s.updateExisting || string.IsNullOrEmpty(s.projectId)) return result;
+            try
+            {
+                var config = JsonStore.Load<BuildConfig>(AppCorePaths.BuildConfigPath);
+                var profiles = BuildProfiles.List();
+                foreach (var p in config.pipelines)
+                foreach (var e in p.steps)
+                {
+                    if (e == null || e.id != StepId || !e.enabled) continue;
+                    var other = Parse(e.settingsJson);
+                    if (other.slot == s.slot || !other.updateExisting || other.projectId != s.projectId) continue;
+                    result.Add(BuildProfiles.Find(profiles, p.profileKey)?.Name ?? p.profileKey);
+                }
+            }
+            catch (Exception ex)
+            {
+                NexusDiagnostics.Swallowed("Unity Play: проверка профилей", ex);
+            }
+            return result;
+        }
+
+        private static Label Section(AppKit kit, string title)
+        {
+            var l = kit.Text(title, NexusToken.TextDim, 11);
+            l.style.unityFontStyleAndWeight = FontStyle.Bold;
+            l.style.marginTop = 8f;
+            l.style.marginBottom = 2f;
+            return l;
+        }
+
+        private static VisualElement Field(AppKit kit, string label, string value, Action<string> onChanged)
+        {
+            var input = kit.Input(value ?? "", onChanged);
+            input.isDelayed = true;
+            input.style.flexGrow = 1f;
+            return kit.Labeled(label, input, 130f);
+        }
+    }
+
+    // ================================================================ данные
+
+    internal sealed class UnityPlayGame
+    {
+        public string    Id   = "";   // unityProjectId
+        public string    Name = "";
+        public DateTime? UpdatedAt;
+    }
+
+    // ================================================================ задание (вне главного потока)
+
+    /// <summary>Заливка и ожидание обработки. Unity API не трогает: наружу — строки лога, фаза, прогресс, итог.</summary>
+    internal sealed class UnityPlayJob
+    {
+        public readonly ConcurrentQueue<string> Lines = new ConcurrentQueue<string>();
+        public volatile string Phase = "Подготовка…";
+        private float _progress;
+        public float Progress => Volatile.Read(ref _progress);
+
+        /// <summary>Страница игры (поле url ответа о прогрессе).</summary>
+        public string Url { get; private set; }
+
+        /// <summary>Новая игра, найденная в списке после заливки (null — не найдена или не новая).</summary>
+        public UnityPlayGame CreatedGame { get; private set; }
+
+        private readonly UnityPlayApi _api;
+        private readonly CancellationTokenSource _cts = new CancellationTokenSource();
+
+        public UnityPlayJob(string token) => _api = new UnityPlayApi(token);
+
+        public void Cancel() => _cts.Cancel();
+
+        private void Log(string line) => Lines.Enqueue(line);
+
+        public async Task RunAsync(string zipPath, string title, string projectId, bool isNew, TimeSpan timeout)
+        {
+            var ct = _cts.Token;
+            var startedAt = DateTime.UtcNow;
+
+            // 1. заливка
+            var size = new FileInfo(zipPath).Length;
+            Phase = $"Заливка {ZipStep.FormatSize(size)}…";
+            string key;
+            using (var file = File.OpenRead(zipPath))
+            using (var counting = new ProgressStream(file, size, p =>
+                   {
+                       Volatile.Write(ref _progress, p);
+                       Phase = $"Заливка {p * 100:0}% из {ZipStep.FormatSize(size)}";
+                   }))
+            {
+                key = await _api.UploadAsync(title, projectId, counting, Path.GetFileName(zipPath), ct).ConfigureAwait(false);
+            }
+            Log($"залито {ZipStep.FormatSize(size)}, сборка {key}");
+
+            // 2. обработка на сервере
+            Volatile.Write(ref _progress, 0f);
+            var deadline = DateTime.UtcNow + timeout;
+            while (true)
+            {
+                var (progress, url) = await _api.ProgressAsync(key, ct).ConfigureAwait(false);
+                if (!string.IsNullOrEmpty(url)) Url = url;
+                Volatile.Write(ref _progress, Mathf.Clamp01(progress / 100f));
+                Phase = $"Обработка в Unity Play: {progress}%";
+                if (progress >= 100) break;
+                if (DateTime.UtcNow > deadline) throw new TimeoutException($"Unity Play: сборка не обработана за {timeout.TotalMinutes:0} мин ({progress}%).");
+                await Task.Delay(1500, ct).ConfigureAwait(false);
+            }
+            Log("обработка завершена");
+
+            // 3. новая игра — найти её в списке (ответ сервера id не содержит)
+            if (!isNew) return;
+            try
+            {
+                var games = await _api.ListGamesAsync(ct).ConfigureAwait(false);
+                var fresh = games.Where(g => g.UpdatedAt == null || g.UpdatedAt.Value.ToUniversalTime() >= startedAt.AddMinutes(-2)).ToList();
+                CreatedGame = fresh.FirstOrDefault(g => g.Name == title)
+                              ?? (fresh.Count == 1 ? fresh[0] : null);
+                if (CreatedGame != null) Log($"новая игра: «{CreatedGame.Name}» ({CreatedGame.Id})");
+            }
+            catch (Exception ex) when (!(ex is OperationCanceledException))
+            {
+                Log("список игр после заливки не получен: " + ex.Message);
+            }
+        }
+    }
+
+    // ================================================================ HTTP
+
+    internal sealed class UnityPlayApi
+    {
+        internal const string Base = "https://play.unity.com";
+
+        private static readonly HttpClient Http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+
+        private readonly string _token;
+
+        public UnityPlayApi(string token) => _token = token;
+
+        /// <summary>Все игры аккаунта, свежие сверху (страницами по 20, как окно).</summary>
+        public async Task<List<UnityPlayGame>> ListGamesAsync(CancellationToken ct)
+        {
+            const int page = 20;
+            var all = new List<UnityPlayGame>();
+            for (var skip = 0; skip < 1000; skip += page)
+            {
+                var o = await SendAsync(HttpMethod.Get, $"/api/v1/games/list/by-user/me?skip={skip}&limit={page}", null, 60, ct).ConfigureAwait(false);
+                var results = o["results"] as JArray;
+                if (results == null || results.Count == 0) break;
+                foreach (var r in results)
+                {
+                    var id = (string)r["unityProjectId"];
+                    if (string.IsNullOrEmpty(id) || all.Any(g => g.Id == id)) continue;
+                    DateTime? updated = null;
+                    var raw = r["updatedAt"];
+                    if (raw != null && raw.Type == JTokenType.Date) updated = (DateTime)raw;
+                    else if (DateTime.TryParse((string)raw, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var d)) updated = d;
+                    all.Add(new UnityPlayGame { Id = id, Name = (string)r["name"] ?? "", UpdatedAt = updated });
+                }
+                if (results.Count < page) break;
+            }
+            return all.OrderByDescending(g => g.UpdatedAt ?? DateTime.MinValue).ToList();
+        }
+
+        /// <summary>Заливка zip; возвращает key сборки для опроса прогресса.</summary>
+        public async Task<string> UploadAsync(string title, string projectId, Stream zip, string fileName, CancellationToken ct)
+        {
+            using (var form = new MultipartFormDataContent())
+            {
+                form.Add(new StringContent(title, Encoding.UTF8), "title");
+                form.Add(new StringContent("UNDEFINED_GUID", Encoding.UTF8), "buildGUID");
+                if (!string.IsNullOrEmpty(projectId)) form.Add(new StringContent(projectId, Encoding.UTF8), "projectId");
+                var file = new StreamContent(zip, 81920);
+                file.Headers.ContentType = new MediaTypeHeaderValue("application/zip");
+                form.Add(file, "file", fileName);
+
+                var o = await SendAsync(HttpMethod.Post, "/api/webgl/upload", form, 0, ct).ConfigureAwait(false);
+                ThrowOnError(o, "заливка");
+                var key = (string)o["key"];
+                if (string.IsNullOrEmpty(key)) throw new InvalidOperationException("Unity Play: сервер принял архив, но не вернул key сборки.");
+                return key;
+            }
+        }
+
+        public async Task<(int progress, string url)> ProgressAsync(string key, CancellationToken ct)
+        {
+            var o = await SendAsync(HttpMethod.Get, "/api/webgl/progress?key=" + Uri.EscapeDataString(key), null, 60, ct).ConfigureAwait(false);
+            ThrowOnError(o, "обработка");
+            var progress = o["progress"]?.Type == JTokenType.Integer || o["progress"]?.Type == JTokenType.Float
+                ? (int)Math.Round((double)o["progress"])
+                : int.TryParse((string)o["progress"], out var p) ? p : 0;
+            return (progress, (string)o["url"]);
+        }
+
+        private static void ThrowOnError(JObject o, string what)
+        {
+            var error = (string)o["error"];
+            if (!string.IsNullOrEmpty(error)) throw new InvalidOperationException($"Unity Play ({what}): {error}");
+        }
+
+        /// <param name="timeoutSeconds">0 — без таймаута на запрос (заливка архива; ограничивает общий срок шага).</param>
+        private async Task<JObject> SendAsync(HttpMethod method, string path, HttpContent content, int timeoutSeconds, CancellationToken ct)
+        {
+            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            using (var req = new HttpRequestMessage(method, Base + path) { Content = content })
+            {
+                if (timeoutSeconds > 0) timeout.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+                req.Headers.Add("X-Requested-With", "XMLHTTPREQUEST");
+                req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+                using (var r = await Http.SendAsync(req, timeout.Token).ConfigureAwait(false))
+                {
+                    var text = await r.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    var code = (int)r.StatusCode;
+                    if (code == 401 || code == 403)
+                        throw new InvalidOperationException($"Unity Play: вход не принят ({code}) — перезайдите в Unity-аккаунт в редакторе (Account → Sign out → Sign in).");
+                    if (!r.IsSuccessStatusCode)
+                        throw new InvalidOperationException($"Unity Play: {method} {path.Split('?')[0]} — {code} {ErrorText(text)}".TrimEnd());
+                    try { return string.IsNullOrWhiteSpace(text) ? new JObject() : JObject.Parse(text); }
+                    catch (Exception) { throw new InvalidOperationException($"Unity Play: {method} {path.Split('?')[0]} — ответ не JSON: {Short(text)}"); }
+                }
+            }
+        }
+
+        private static string ErrorText(string text)
+        {
+            try
+            {
+                var o = JObject.Parse(text);
+                var e = (string)o["error"] ?? (string)o["message"];
+                if (!string.IsNullOrEmpty(e)) return "— " + e;
+            }
+            catch (Exception) { /* не JSON */ }
+            return Short(text);
+        }
+
+        private static string Short(string text)
+        {
+            text = (text ?? "").Trim();
+            return text.Length <= 300 ? text : text.Substring(0, 300) + "…";
+        }
+    }
+}

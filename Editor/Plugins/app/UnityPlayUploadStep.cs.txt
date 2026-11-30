@@ -592,21 +592,21 @@ namespace Exerussus.Nexus.Pages.App
         /// <summary>Заливка zip; возвращает key сборки для опроса прогресса.</summary>
         public async Task<string> UploadAsync(string title, string projectId, Stream zip, string fileName, CancellationToken ct)
         {
-            using (var form = new MultipartFormDataContent())
-            {
-                form.Add(new StringContent(title, Encoding.UTF8), "title");
-                form.Add(new StringContent("UNDEFINED_GUID", Encoding.UTF8), "buildGUID");
-                if (!string.IsNullOrEmpty(projectId)) form.Add(new StringContent(projectId, Encoding.UTF8), "projectId");
-                var file = new StreamContent(zip, 81920);
-                file.Headers.ContentType = new MediaTypeHeaderValue("application/zip");
-                form.Add(file, "file", fileName);
+            // Без using: форму освобождает HttpRequestMessage в SendAsync, а повторный Dispose
+            // MultipartContent в Mono падает с NullReferenceException.
+            var form = new MultipartFormDataContent();
+            form.Add(new StringContent(title, Encoding.UTF8), "title");
+            form.Add(new StringContent("UNDEFINED_GUID", Encoding.UTF8), "buildGUID");
+            if (!string.IsNullOrEmpty(projectId)) form.Add(new StringContent(projectId, Encoding.UTF8), "projectId");
+            var file = new StreamContent(zip, 81920);
+            file.Headers.ContentType = new MediaTypeHeaderValue("application/zip");
+            form.Add(file, "file", fileName);
 
-                var o = await SendAsync(HttpMethod.Post, "/api/webgl/upload", form, 0, ct).ConfigureAwait(false);
-                ThrowOnError(o, "заливка");
-                var key = (string)o["key"];
-                if (string.IsNullOrEmpty(key)) throw new InvalidOperationException("Unity Play: сервер принял архив, но не вернул key сборки.");
-                return key;
-            }
+            var o = await SendAsync(HttpMethod.Post, "/api/webgl/upload", form, 0, ct).ConfigureAwait(false);
+            ThrowOnError(o, "заливка");
+            var key = (string)o["key"];
+            if (string.IsNullOrEmpty(key)) throw new InvalidOperationException("Unity Play: сервер принял архив, но не вернул key сборки.");
+            return key;
         }
 
         public async Task<(int progress, string url)> ProgressAsync(string key, CancellationToken ct)

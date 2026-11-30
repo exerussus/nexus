@@ -10,7 +10,8 @@
 //    app.validate     — проверка раскладки (--fix — привести к канону);
 //    app.runner*      — AppRunner в сцене: показать, создать, расставить объекты (бутстраппер, экраны, …);
 //    app.open         — в Play перейти на страницу / открыть попап / закрыть верхний попап;
-//    app.deck         — выполнить команду консоли AppDeck (в Play) и вернуть её вывод.
+//    app.deck         — выполнить команду консоли AppDeck (в Play) и вернуть её вывод;
+//    probe.read       — записи проб (PRB) из папки Probes: фильтр, сводка, PRB/JSON/CSV (app-core 6.4+).
 //
 //  Логика — в редакторе AppCore (AppViewTools, AppNavigation): страница только разбирает аргументы и печатает.
 //  Команда, поменявшая код (NavTargets, контроллер), просит хаб дождаться компиляции: клиент получит её итог.
@@ -19,6 +20,7 @@
 #if APPCORE_TOOLS
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Exerussus.AppCore;
 using Exerussus.AppCore.Deck;
@@ -320,6 +322,63 @@ namespace Exerussus.Nexus.Pages.App
             else if (ok) ctx.Print("✓ (без вывода)");
             ctx.Data = new { ok, output };
             return ok ? NexusCommandContext.Exit.Ok : NexusCommandContext.Exit.Failed;
+        }
+
+        // ============================================================ пробы
+
+        [NexusCommand("probe.read", "Записи проб (PRB) из Probes/: фильтр по записи и значениям, сводка, PRB/JSON/CSV",
+            Usage = "probe.read [last|<файл>] [--tag hit,ai.bot] [--where dst=12,crit=1] [--tail 200] [--stats] [--json|--csv] | probe.read --list",
+            ReadOnly = true)]
+        private static int ProbeRead(NexusCommandContext ctx)
+        {
+            string dir = ProbePaths.EditorDirectory;
+            string[] files = Directory.Exists(dir)
+                ? Directory.GetFiles(dir, "*.prb").OrderBy(f => File.GetLastWriteTimeUtc(f)).ToArray()
+                : Array.Empty<string>();
+
+            if (ctx.Flag("list"))
+            {
+                var list = new List<object>();
+                foreach (var file in files)
+                {
+                    var info = new FileInfo(file);
+                    ctx.Print($"{info.Name,-28} {info.Length / 1024.0,8:0.0} КБ  {info.LastWriteTime:yyyy-MM-dd HH:mm:ss}");
+                    list.Add(new { name = info.Name, bytes = info.Length, modified = info.LastWriteTime });
+                }
+
+                if (files.Length == 0) ctx.Print("Записей нет: " + dir);
+                ctx.Data = list;
+                return NexusCommandContext.Exit.Ok;
+            }
+
+            string which = ctx.Arg(0) ?? "last";
+            string path;
+            if (which == "last")
+            {
+                if (files.Length == 0) throw new NexusCommandException("записей нет: " + dir, NexusCommandContext.Exit.Failed);
+                path = files[files.Length - 1];
+            }
+            else
+            {
+                path = Path.IsPathRooted(which) ? which : Path.Combine(dir, which.EndsWith(".prb") ? which : which + ".prb");
+                if (!File.Exists(path)) throw new NexusCommandException("нет файла: " + path, NexusCommandContext.Exit.Failed);
+            }
+
+            PrbFile prb = PrbFile.Load(path);
+            var tags = prb.ResolveTags(ctx.Get("tag"));
+            if (!string.IsNullOrWhiteSpace(ctx.Get("tag")) && tags.Count == 0)
+                throw new NexusCommandException("нет записей по --tag " + ctx.Get("tag"), NexusCommandContext.Exit.Failed);
+
+            var rows = prb.Select(tags, ctx.Get("where"), ctx.GetInt("tail", 0));
+            string text = ctx.Flag("stats") ? prb.Stats(rows)
+                : ctx.Flag("json") ? prb.ToJson(rows)
+                : ctx.Flag("csv") ? prb.ToCsv(rows)
+                : prb.ToPrb(rows);
+
+            ctx.Print(Path.GetFileName(path));
+            ctx.Print(text.TrimEnd('\n'));
+            ctx.Data = new { file = path, rows = rows.Count, dropped = prb.Dropped };
+            return NexusCommandContext.Exit.Ok;
         }
 
         // ============================================================ общее

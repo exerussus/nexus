@@ -2,6 +2,15 @@
 
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версии — [SemVer](https://semver.org/lang/ru/).
 
+## [2.0.0-pre.18]
+
+Плагины: app 3.14.0 (app-core 6.4.0).
+
+### Добавлено
+- Плагин app 3.14.0: команда `probe.read` — записи проб (PRB) из `Probes/` в корне проекта: `last` или файл,
+  `--tag` (тег, запись или проба), `--where кол=знач`, `--tail N`, `--stats`, `--json` / `--csv`; по умолчанию
+  вывод в PRB. `--list` — файлы записей.
+
 ## [2.0.0-pre.17]
 
 Плагины: app 3.13.2. Пост-шаг сборки «Заливка в Unity Play».

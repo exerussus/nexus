@@ -2,7 +2,9 @@
 
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версии — [SemVer](https://semver.org/lang/ru/).
 
-## [Unreleased]
+## [2.0.0-pre.17]
+
+Плагины: app 3.13.2. Пост-шаг сборки «Заливка в Unity Play».
 
 ### Добавлено
 - Плагин app 3.13.0, «Сборка → Пайплайн»: пост-шаг «Заливка в Unity Play» (`unity-play-upload`). Заливает

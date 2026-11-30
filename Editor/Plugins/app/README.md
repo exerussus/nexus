@@ -28,7 +28,7 @@ part of AppCore (no separate deployment).
 - **Консоль** — AppDeck settings (app-core 4.1+): activation, hotkey, window, log capacity, metrics and mini-HUD, Preloaded Assets status, player-prefs reset. No compile reference to the Deck assembly — fields go through `SerializedObject`, so the plugin still builds with app-core 4.0.
 - **Сборка** — sub-tabs:
   - **Билд** — profile, version bump, output folder, run, history;
-  - **Пайплайн** — per-profile pre/post steps (`BuildStep<T>` + `[BuildStep]` from app-core `Exerussus.AppCore.Editor.Build`; steps are discovered in every assembly, so a package can ship its own), incl. Zip (name template), version.json, S3 upload via rclone and PlayFlow Cloud upload (zip → build → optional server restart; personal keys in UserSettings);
+  - **Пайплайн** — per-profile pre/post steps (`BuildStep<T>` + `[BuildStep]` from app-core `Exerussus.AppCore.Editor.Build`; steps are discovered in every assembly, so a package can ship its own), incl. Zip (name template), version.json, S3 upload via rclone, PlayFlow Cloud upload (zip → build → optional server restart; personal keys in UserSettings) and Unity Play upload (WebGL; new game or update of a game picked from the account list, per profile; editor Unity-account sign-in, no keys);
   - **BuildInfo** — current values, stamp settings, version overlay, migration of the old deployment.
   - **CLI** — the same build without the window: `app.build [--profile name|guid] [--dev] [--clean] [--allow-dirty] [--save]`
     starts the selected (or named) profile with its pipeline and answers at once; `app.build.wait [--timeout 1800]` waits

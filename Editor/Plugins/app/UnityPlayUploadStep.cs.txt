@@ -218,7 +218,7 @@ namespace Exerussus.Nexus.Pages.App
             var batch = Application.isBatchMode;
             try
             {
-                while (!task.Wait(200))
+                while (!Finished(task))
                 {
                     while (job.Lines.TryDequeue(out var line)) ctx.Log("Unity Play: " + line);
                     if (DateTime.UtcNow > deadline) { job.Cancel(); throw new TimeoutException("Unity Play: шаг не уложился во время и остановлен."); }
@@ -232,15 +232,23 @@ namespace Exerussus.Nexus.Pages.App
                 if (task.IsFaulted)
                 {
                     var inner = task.Exception?.InnerException ?? task.Exception;
-                    throw inner is InvalidOperationException || inner is OperationCanceledException || inner is TimeoutException
-                        ? inner
-                        : new InvalidOperationException("Unity Play: " + inner?.Message, inner);
+                    if (inner is InvalidOperationException || inner is OperationCanceledException || inner is TimeoutException) throw inner;
+                    // неожиданное исключение — полный стек в консоль, иначе причину не найти
+                    Debug.LogException(inner);
+                    throw new InvalidOperationException($"Unity Play: {inner?.GetType().Name}: {inner?.Message} (стек — в консоли)", inner);
                 }
             }
             finally
             {
                 if (!batch) EditorUtility.ClearProgressBar();
             }
+        }
+
+        /// <summary>Task.Wait у упавшей задачи бросает AggregateException — здесь это просто «закончилась».</summary>
+        private static bool Finished(Task task)
+        {
+            try { return task.Wait(200); }
+            catch (AggregateException) { return true; }
         }
 
         /// <summary>Как UnityPlayUtils.SanitizeGameTitle: пусто → «Untitled».</summary>
@@ -483,7 +491,7 @@ namespace Exerussus.Nexus.Pages.App
         private readonly UnityPlayApi _api;
         private readonly CancellationTokenSource _cts = new CancellationTokenSource();
 
-        public UnityPlayJob(string token) => _api = new UnityPlayApi(token);
+        public UnityPlayJob(string token) => _api = new UnityPlayApi(token) { Trace = line => Lines.Enqueue(line) };
 
         public void Cancel() => _cts.Cancel();
 
@@ -550,6 +558,9 @@ namespace Exerussus.Nexus.Pages.App
         private static readonly HttpClient Http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
 
         private readonly string _token;
+
+        /// <summary>Строка на каждый ответ сервера (метод, путь, код) — для лога шага. Вызывается не с главного потока.</summary>
+        public Action<string> Trace;
 
         public UnityPlayApi(string token) => _token = token;
 
@@ -627,8 +638,10 @@ namespace Exerussus.Nexus.Pages.App
 
                 using (var r = await Http.SendAsync(req, timeout.Token).ConfigureAwait(false))
                 {
-                    var text = await r.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    // у Mono HttpClient ответ без тела может прийти с Content == null
+                    var text = r.Content == null ? "" : await r.Content.ReadAsStringAsync().ConfigureAwait(false);
                     var code = (int)r.StatusCode;
+                    Trace?.Invoke($"{method} {path.Split('?')[0]} → {code}{(text.Length == 0 ? ", пустой ответ" : "")}");
                     if (code == 401 || code == 403)
                         throw new InvalidOperationException($"Unity Play: вход не принят ({code}) — перезайдите в Unity-аккаунт в редакторе (Account → Sign out → Sign in).");
                     if (!r.IsSuccessStatusCode)

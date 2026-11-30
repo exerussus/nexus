@@ -13,6 +13,13 @@
   Вход — Unity-аккаунт редактора (`CloudProjectSettings.accessToken`), ключей нет. API недокументированный —
   при обновлении Unity сверять с `UnityEditor.WebGL.UnityPlay.UnityPlayApi`.
 
+### Исправлено
+- Плагин app 3.13.1: шаги «Заливка в Unity Play» и «Заливка в PlayFlow» при ошибке внутри задания падали с
+  «One or more errors occurred» без причины: `Task.Wait` у упавшей задачи бросает `AggregateException`, и
+  разбор ошибки шага не выполнялся. Теперь шаг показывает исходное исключение, а неожиданное — со стеком в
+  консоли. Ответ сервера без тела (`Content == null` у Mono `HttpClient`) больше не роняет запрос с
+  NullReferenceException. «Заливка в Unity Play» пишет в лог каждый ответ сервера (метод, путь, код).
+
 ## [2.0.0-pre.16]
 
 Nexus Daemon 0.6.0. Плагины: signal-timeline 2.1, ecs-world-tracker 1.3, workspace 1.4, logs 1.1, database 1.1.

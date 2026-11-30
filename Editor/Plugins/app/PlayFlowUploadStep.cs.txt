@@ -131,7 +131,7 @@ namespace Exerussus.Nexus.Pages.App
             var batch = Application.isBatchMode;
             try
             {
-                while (!task.Wait(200))
+                while (!Finished(task))
                 {
                     while (job.Lines.TryDequeue(out var line)) ctx.Log("PlayFlow: " + line);
                     if (DateTime.UtcNow > deadline) { job.Cancel(); throw new TimeoutException("PlayFlow: шаг не уложился во время и остановлен."); }
@@ -148,6 +148,13 @@ namespace Exerussus.Nexus.Pages.App
             {
                 if (!batch) EditorUtility.ClearProgressBar();
             }
+        }
+
+        /// <summary>Task.Wait у упавшей задачи бросает AggregateException — здесь это просто «закончилась».</summary>
+        private static bool Finished(Task task)
+        {
+            try { return task.Wait(200); }
+            catch (AggregateException) { return true; }
         }
 
         private static Exception Unwrap(AggregateException e)
@@ -487,7 +494,7 @@ namespace Exerussus.Nexus.Pages.App
 
                 using (var r = await Http.SendAsync(req, timeout.Token).ConfigureAwait(false))
                 {
-                    var text = await r.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    var text = r.Content == null ? "" : await r.Content.ReadAsStringAsync().ConfigureAwait(false);
                     if (!r.IsSuccessStatusCode)
                         throw new InvalidOperationException($"PlayFlow API: {method} {path} — {(int)r.StatusCode} {Explain((int)r.StatusCode)} {ErrorText(text)}".TrimEnd());
                     try { return string.IsNullOrWhiteSpace(text) ? new JObject() : JObject.Parse(text); }
@@ -504,7 +511,7 @@ namespace Exerussus.Nexus.Pages.App
             {
                 if (!r.IsSuccessStatusCode)
                 {
-                    var text = await r.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    var text = r.Content == null ? "" : await r.Content.ReadAsStringAsync().ConfigureAwait(false);
                     throw new InvalidOperationException($"PlayFlow: заливка zip — {(int)r.StatusCode} {Short(text)}".TrimEnd());
                 }
             }

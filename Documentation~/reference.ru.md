@@ -1,6 +1,6 @@
 # Справка по Nexus
 
-[Русский README](./README.ru.md) · [English README](../README.md)
+[Русский README](./README.ru.md) | [English README](../README.md)
 
 Движок редакторных фич Exerussus: разворачиваемые страницы-плагины, статические сервисы, тема.
 Окно — `Exerussus/Nexus/Open`, управление плагинами — `Exerussus/Nexus/Manage`.

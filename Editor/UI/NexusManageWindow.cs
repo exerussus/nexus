@@ -244,7 +244,7 @@ namespace Exerussus.Nexus.UI
             head.Add(new Label(caption) { style = { flexGrow = 1f, color = missing > 0 ? NexusTheme.Get(NexusToken.Warning) : TextDim } });
             var scan = NexusStyles.Button("Найти корни плагинов", ScanPluginRoots);
             scan.tooltip = "Найти все файлы nexus-plugins.json в Assets и пакетах и запомнить их папки " +
-                           "как корни плагинов (ProjectSettings/Nexus.json). Запускается только вручную.";
+                           "как корни плагинов (ProjectSettings/Nexus.json). Сам поиск запускается ещё и при смене пакетов.";
             head.Add(scan);
             section.Add(head);
 

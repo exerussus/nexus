@@ -268,7 +268,7 @@ namespace Exerussus.Nexus.Core
 
         // ---- корни плагинов по маркеру nexus-plugins.json ----
 
-        /// <summary>Поиск корней по маркеру (только вручную, из Manage). Пишет конфиг, если
+        /// <summary>Поиск корней по маркеру (из Manage; сам — при смене пакетов). Пишет конфиг, если
         /// что-то изменилось; перезагрузку домена не вызывает — дискавери читает диск заново.</summary>
         public static RootScanResult ScanPluginRoots() => PluginRootScanner.Scan();
 

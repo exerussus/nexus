@@ -2,13 +2,16 @@
 
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версии — [SemVer](https://semver.org/lang/ru/).
 
-## [Unreleased]
+## [2.0.0-pre.19]
+
+Плагины: app удалён — теперь в AppCore 7.0.0 (плагин app 5.0.1).
 
 ### Изменено
-- **Ломающее:** плагин `app` переехал в AppCore (`com.exerussus.app-core`, `Editor/NexusPlugins/app`, плагин 4.0.0) и
-  из Nexus удалён. Страница теперь выходит одной версией с runtime AppCore. Проектам нужен AppCore с этой
-  страницей; guid плагина прежний, развёртка в `Assets/Plugins/NexusStates/app` переживает переезд —
-  Restore + Apply для App.
+- **Ломающее:** плагин `app` переехал в AppCore (`com.exerussus.app-core`, `Editor/NexusPlugins/app`, плагин 5.0.1) и
+  из Nexus удалён. Страница теперь выходит одной версией с runtime AppCore. Проектам нужен AppCore 7.0.0 с этой
+  страницей (обновлять оба пакета вместе); guid плагина прежний, развёртка в `Assets/Plugins/NexusStates/app`
+  переживает переезд — Restore + Apply для App.
+- Документация: README сокращён до обзора, справка — в `Documentation~/` (`README.ru.md`, `reference.ru.md`).
 
 ### Добавлено
 - Корни плагинов ищутся сами при смене набора пакетов (`PluginRootAutoScan`, событие

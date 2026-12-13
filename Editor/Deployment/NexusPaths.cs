@@ -3,6 +3,7 @@ using System.Linq;
 using Exerussus.Nexus.Abstractions;
 using UnityEditor;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Deployment
 {
@@ -20,6 +21,7 @@ namespace Exerussus.Nexus.Deployment
     /// компилировать и он должен быть записываемым), конфиг — в ProjectSettings,
     /// личное — в UserSettings. Поэтому корень может быть read-only.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class NexusPaths
     {
         public const string VendorFolder = "Exerussus.Nexus";

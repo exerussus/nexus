@@ -5,6 +5,7 @@ using Exerussus.Nexus.Abstractions;
 using Newtonsoft.Json;
 using UnityEditor;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Core
 {
@@ -55,6 +56,7 @@ namespace Exerussus.Nexus.Core
     /// домене: лог входа в Play и компиляции не теряется.</para>
     /// <para>Память ограничена: <see cref="Capacity"/> записей, сообщение и стек обрезаются.</para>
     /// </remarks>
+    [NoAutoStaticsCleanup]
     public static class NexusLogBuffer
     {
         public const int Capacity = 2000;

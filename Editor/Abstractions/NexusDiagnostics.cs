@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Abstractions
 {
@@ -17,6 +18,7 @@ namespace Exerussus.Nexus.Abstractions
     /// тот же тумблер). Значение — булево в памяти; его ВЛАДЕЛЕЦ по персисту — Core
     /// (NexusDiagnosticsStore пишет личный выбор в UserSettings и применяет при загрузке).
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class NexusDiagnostics
     {
         private const string Tag = "[Nexus]";

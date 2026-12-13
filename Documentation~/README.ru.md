@@ -11,7 +11,7 @@ Nexus собирает редакторские инструменты прое�
 
 ## Быстрый старт
 
-1. В **Unity 6.4 или новее** откройте **Window → Package Manager**. Выберите **Install package from git URL** и введите `https://github.com/exerussus/nexus.git`.
+1. В **Unity 6.7 или новее** откройте **Window → Package Manager**. Выберите **Install package from git URL** и введите `https://github.com/exerussus/nexus.git`.
 2. Откройте **Exerussus → Nexus → Manage**, включите **Logs** и нажмите **Apply**. Nexus развернёт выбранный плагин, а Unity скомпилирует его.
 3. Откройте **Exerussus → Nexus → Open**, чтобы перейти к развёрнутой странице. Включать и выключать плагины можно через **Manage**.
 

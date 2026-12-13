@@ -12,6 +12,7 @@ using Newtonsoft.Json;
 using UnityEditor;
 using UnityEditor.PackageManager;
 using UnityEditor.PackageManager.Requests;
+using Unity.Scripting.LifecycleManagement;
 using UpmPackageInfo = UnityEditor.PackageManager.PackageInfo;
 
 namespace Exerussus.Nexus.UnityCommands
@@ -27,6 +28,7 @@ namespace Exerussus.Nexus.UnityCommands
     /// домена её нет, и тик запускает её заново по параметрам задания. Задание кончилось — запись удаляется.
     /// </remarks>
     [InitializeOnLoad]
+    [NoAutoStaticsCleanup]
     internal static class NexusPackageRemote
     {
         internal const string Kind = "pkg.remote";

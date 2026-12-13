@@ -4,6 +4,7 @@ using Exerussus.Nexus.Abstractions;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Theme
 {
@@ -22,6 +23,7 @@ namespace Exerussus.Nexus.Theme
     /// которые красят свои элементы сами, — источник один: палитра, из которой сгенерирован USS
     /// (Exerussus/Nexus/Dev/Regenerate theme USS).
     /// </remarks>
+    [NoAutoStaticsCleanup]
     public static class NexusTheme
     {
         /// <summary>Папка USS темы — от фактического корня движка (пакет или Assets), не захардкожена.</summary>

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.UnityCommands
 {
@@ -9,6 +10,7 @@ namespace Exerussus.Nexus.UnityCommands
     /// Обратные ссылки: какие ассеты области прямо зависят от целей (<see cref="AssetDatabase.GetDependencies(string, bool)"/>
     /// без рекурсии). Всё живёт в рамках вызова — кэша между вызовами нет.
     /// </summary>
+    [NoAutoStaticsCleanup]
     internal static class AssetReferences
     {
         /// <summary>Расширения файлов, которые сами ни на что не ссылаются: их не открываем (быстрее на больших проектах).</summary>

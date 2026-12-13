@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Core
 {
@@ -9,6 +10,7 @@ namespace Exerussus.Nexus.Core
     /// (вето) и OnPrePack (сброс данных перед упаковкой). Явный владелец — модуль
     /// Core; хосты регистрируются в конструкторе и снимаются в Dispose.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class PageHostRegistry
     {
         private static readonly List<PageHost> Hosts = new List<PageHost>();

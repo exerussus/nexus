@@ -5,6 +5,7 @@ using Signals;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Unity.Scripting.LifecycleManagement;
 using PopupWindow = UnityEditor.PopupWindow;
 
 namespace Exerussus.Nexus.Pages.SignalTimeline
@@ -19,6 +20,7 @@ namespace Exerussus.Nexus.Pages.SignalTimeline
     /// from many signals at once and prepends a signal-name column.
     /// </para>
     /// </summary>
+    [NoAutoStaticsCleanup]
     public sealed class SignalClusterPopup : PopupWindowContent
     {
         /// <summary>

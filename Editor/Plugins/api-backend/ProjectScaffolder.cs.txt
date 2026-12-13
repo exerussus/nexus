@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Pages.ApiBackend
 {
@@ -21,6 +22,7 @@ namespace Exerussus.Nexus.Pages.ApiBackend
     /// Обвязка ВЕРСИЙ (link.xml, asmdef в Assets/Api/&lt;Wrapper&gt;/) сюда
     /// не входит — её движок создаёт сам при генерации (VersionDeployer).
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class ProjectScaffolder
     {
         // Папка для -t (куда кладётся api.mustache). Она же — дефолт TemplateDir

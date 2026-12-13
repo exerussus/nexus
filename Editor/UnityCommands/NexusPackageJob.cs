@@ -10,6 +10,7 @@ using Newtonsoft.Json.Linq;
 using UnityEditor;
 using UnityEditor.PackageManager;
 using UnityEditor.PackageManager.Requests;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.UnityCommands
 {
@@ -31,6 +32,7 @@ namespace Exerussus.Nexus.UnityCommands
     /// Client.Add — поле домена (переживать перезагрузку им незачем: после неё результат читается с диска).</para>
     /// </remarks>
     [InitializeOnLoad]
+    [NoAutoStaticsCleanup]
     internal static class NexusPackageJob
     {
         internal const string Kind = "pkg";

@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.TextCore.LowLevel;
 using UnityEngine.TextCore.Text;
 using UnityEngine.UIElements;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Theme
 {
@@ -12,6 +13,7 @@ namespace Exerussus.Nexus.Theme
     /// в памяти; жирное начертание подключено таблицей весов, чтобы bold был настоящим, а не
     /// растянутым regular. Нет файла — остаётся шрифт редактора.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class NexusFonts
     {
         // папка шрифтов — от фактического корня движка (пакет или Assets)

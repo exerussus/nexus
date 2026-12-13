@@ -7,6 +7,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.UnityCommands
 {
@@ -14,6 +15,7 @@ namespace Exerussus.Nexus.UnityCommands
     /// Общее для команд правки сцены: проверка «можно ли менять сейчас», группы Undo, пометка сцен,
     /// разбор чисел и векторов. Без состояния.
     /// </summary>
+    [NoAutoStaticsCleanup]
     internal static class UnityEdit
     {
         internal static readonly CultureInfo Inv = CultureInfo.InvariantCulture;

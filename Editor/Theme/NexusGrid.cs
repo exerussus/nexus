@@ -1,6 +1,7 @@
 using Exerussus.Nexus.Abstractions;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Theme
 {
@@ -9,6 +10,7 @@ namespace Exerussus.Nexus.Theme
     /// Градиентов USS не умеет, а текстура в одну плитку стоит копейки. Цвет — токен Grid;
     /// прозрачный — без сетки.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class NexusGrid
     {
         private const int Cell = 24;

@@ -41,7 +41,7 @@ namespace Exerussus.Nexus.Deployment
         public static bool AssemblyPresent(string assemblyName)
         {
             if (string.IsNullOrEmpty(assemblyName)) return false;
-            foreach (var a in System.AppDomain.CurrentDomain.GetAssemblies())
+            foreach (var a in UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies())
                 if (string.Equals(a.GetName().Name, assemblyName, System.StringComparison.Ordinal))
                     return true;
             return false;
@@ -253,7 +253,7 @@ namespace Exerussus.Nexus.Deployment
             if (_assemblies == null)
             {
                 _assemblies = new HashSet<string>(System.StringComparer.Ordinal);
-                foreach (var a in System.AppDomain.CurrentDomain.GetAssemblies())
+                foreach (var a in UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies())
                     _assemblies.Add(a.GetName().Name);
             }
             return _assemblies.Contains(assemblyName);

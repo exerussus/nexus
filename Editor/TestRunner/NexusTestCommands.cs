@@ -9,6 +9,7 @@ using Exerussus.Nexus.Deployment;
 using UnityEditor;
 using UnityEditor.TestTools.TestRunner.Api;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.TestRunner
 {
@@ -21,6 +22,7 @@ namespace Exerussus.Nexus.TestRunner
     /// на каждой загрузке, пока идёт задание тестов.
     /// </remarks>
     [InitializeOnLoad]
+    [NoAutoStaticsCleanup]
     internal static class NexusTestCommands
     {
         private const string Kind = "tests";

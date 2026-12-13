@@ -6,6 +6,7 @@ using Newtonsoft.Json.Linq;
 using UnityEditor;
 using UnityEditor.Compilation;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Core
 {
@@ -20,6 +21,7 @@ namespace Exerussus.Nexus.Core
     /// застрявшую в фоне перезагрузку домена доводит будильник демона. В Play, во время компиляции и импорта,
     /// пока идут задания и задачи CLI — ждём следующей проверки. Состояние — только поля текущего домена.</para>
     /// </summary>
+    [NoAutoStaticsCleanup]
     internal static class NexusPackageWatch
     {
         private static string _root;

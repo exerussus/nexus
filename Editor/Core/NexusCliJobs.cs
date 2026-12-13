@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Exerussus.Nexus.Abstractions;
 using Newtonsoft.Json;
 using UnityEditor;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Core
 {
@@ -49,6 +50,7 @@ namespace Exerussus.Nexus.Core
     /// Работает, только пока запущен сервер CLI: подписка на update — лишь при идущих заданиях; сервер выключен —
     /// идущие задания отменяются, хранилище стирается.
     /// </remarks>
+    [NoAutoStaticsCleanup]
     public static class NexusCliJobs
     {
         private const string StoreKey = "Exerussus.Nexus.Cli.Jobs";

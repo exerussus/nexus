@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text;
 using Exerussus.Nexus.Abstractions;
 using UnityEditor;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Core
 {
@@ -12,6 +13,7 @@ namespace Exerussus.Nexus.Core
     /// <c>refresh</c>, <c>logs</c>, <c>play.*</c>, …) и методы с <see cref="NexusCommandAttribute"/> в
     /// скомпилированном коде. Список собирается один раз за домен (см. <see cref="All"/>).
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class NexusCommands
     {
         public sealed class Info

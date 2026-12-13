@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "guid": "b6f526108b414e59bd2ac04ea08ed832",
   "id": "api-backend",
-  "version": "1.0",
+  "version": "1.1",
   "typeName": "Exerussus.Nexus.Pages.ApiBackend.ApiBackendPage",
   "kind": "servicing",
   "display": {

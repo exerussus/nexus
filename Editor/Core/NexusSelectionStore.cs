@@ -1,6 +1,7 @@
 using System.IO;
 using Exerussus.Nexus.Deployment;
 using Exerussus.Nexus.Manifests;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Core
 {
@@ -20,6 +21,7 @@ namespace Exerussus.Nexus.Core
     /// Запись идёт только при РЕАЛЬНОЙ смене значения (перестроение сайдбара зовёт
     /// Select повторно тем же id — лишние записи в файл не нужны).
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class NexusSelectionStore
     {
         private static string _cached;

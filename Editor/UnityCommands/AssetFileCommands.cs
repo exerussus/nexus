@@ -7,6 +7,7 @@ using Exerussus.Nexus.Core;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Unity.Scripting.LifecycleManagement;
 using Object = UnityEngine.Object;
 
 namespace Exerussus.Nexus.UnityCommands
@@ -15,6 +16,7 @@ namespace Exerussus.Nexus.UnityCommands
     /// Команды ассетов «над файлами»: создание (папка, материал, ScriptableObject, текст), перенос, переименование,
     /// копия, удаление. Без диалогов; удаление — только с --yes.
     /// </summary>
+    [NoAutoStaticsCleanup]
     internal static class AssetFileCommands
     {
         /// <summary>Расширения, импорт которых меняет код: импортируются заданием (может перезагрузить домен).</summary>

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Exerussus.Nexus.Manifests;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Deployment
 {
@@ -36,6 +37,7 @@ namespace Exerussus.Nexus.Deployment
     /// Явный владелец — этот модуль; кэш перечитывается, когда файл поменялся на диске
     /// (git pull, правка руками, другой процесс) — сверка по времени изменения и размеру.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class NexusConfigStore
     {
         private static NexusConfig _cached;

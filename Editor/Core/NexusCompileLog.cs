@@ -4,6 +4,7 @@ using Exerussus.Nexus.Abstractions;
 using Newtonsoft.Json;
 using UnityEditor;
 using UnityEditor.Compilation;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Core
 {
@@ -29,6 +30,7 @@ namespace Exerussus.Nexus.Core
     /// лежит в SessionState: успешная компиляция кончается перезагрузкой домена, и итог должен её пережить.
     /// </summary>
     /// <remarks>Работает, только пока запущен сервер CLI: выключен — ни подписок, ни записи в SessionState.</remarks>
+    [NoAutoStaticsCleanup]
     public static class NexusCompileLog
     {
         private const string StoreKey = "Exerussus.Nexus.Cli.Compile";

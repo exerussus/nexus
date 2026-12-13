@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using Unity.Scripting.LifecycleManagement;
 #if ENABLE_IL2CPP
 using Unity.IL2CPP.CompilerServices;
 #endif
@@ -1453,6 +1454,7 @@ namespace Exerussus.EcsLite {
 
     // Реестр живых миров. Наполняется хуками в EcsWorld/EcsSystems, держит слабые
     // ссылки — не удерживает миры между сессиями play mode.
+    [NoAutoStaticsCleanup]
     public static class EcsEditorRegistry {
         sealed class Rec {
             public readonly WeakReference Ref;
@@ -1532,6 +1534,7 @@ namespace Exerussus.EcsLite {
     // Мост чтения: возвращает примитивы, строки и их массивы, чтобы страница Nexus
     // читала результат рефлексией без единой ссылки на типы ECS. Составные строки
     // разделены Unit Separator (US) — страница режет по нему.
+    [NoAutoStaticsCleanup]
     public static class EcsEditorBridge {
         public const char US = '\u001F';
 

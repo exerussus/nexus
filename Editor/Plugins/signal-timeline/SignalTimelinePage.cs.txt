@@ -7,6 +7,7 @@ using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Pages.SignalTimeline
 {
@@ -23,6 +24,7 @@ namespace Exerussus.Nexus.Pages.SignalTimeline
     /// </para>
     /// </summary>
     [EditorPage("signal-timeline", "Signals", PageCategory.Infrastructure, order: 10, icon: null)]
+    [NoAutoStaticsCleanup]
     public sealed partial class SignalTimelinePage : EditorPageBase
     {
         // Имя companion-USS внутри плагина. Хаб владеет раскладкой State/<id>/,

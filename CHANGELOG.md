@@ -2,6 +2,23 @@
 
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версии — [SemVer](https://semver.org/lang/ru/).
 
+## [2.0.0-pre.20]
+
+Плагины: api-backend 1.1, ecs-world-tracker 1.4, scenarios 2.1, signal-timeline 2.2, workspace 1.5.
+
+### Изменено
+- **Ломающее:** минимальная версия Unity — 6000.7 (атрибуты очистки статиков есть с 6000.5; все проекты с
+  Nexus уже на 6000.6 и новее).
+
+### Исправлено
+- Предупреждения анализатора статиков Unity (UAL0010, UAL0013) при входе в Play без перезагрузки домена: типы
+  ядра, страниц и редакторный мост EcsLite помечены `[NoAutoStaticsCleanup]` — состояние Nexus живёт сессию
+  редактора и сбрасывается своими владельцами.
+- UAC0005: поиск сборок через `CurrentAssemblies.GetLoadedAssemblies` вместо `AppDomain.GetAssemblies`
+  (`PageTypeResolver`, `PackageRegistry`, ECS Worlds, Scenarios).
+- Устаревший `GenericDropdownMenu.DropDown(Rect, VisualElement, bool)` в Scenarios заменён на перегрузку с
+  `DropdownMenuSizeMode`.
+
 ## [2.0.0-pre.19]
 
 Плагины: app удалён — теперь в AppCore 7.0.0 (плагин app 5.0.1).

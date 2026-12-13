@@ -1,6 +1,7 @@
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Signals
 {
@@ -10,6 +11,7 @@ namespace Signals
     /// missing. Edit via the inspector or via <see cref="Instance"/>.
     /// </summary>
     [CreateAssetMenu(menuName = "Signals/Signals Config", fileName = "SignalsConfig")]
+    [NoAutoStaticsCleanup]
     public sealed class SignalsConfig : ScriptableObject
     {
         public const string DefaultAssetPath = "Assets/Signals/Editor/Config/SignalsConfig.asset";

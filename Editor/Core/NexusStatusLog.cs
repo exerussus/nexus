@@ -5,6 +5,7 @@ using System.Text;
 using Exerussus.Nexus.Abstractions;
 using Newtonsoft.Json;
 using UnityEditor;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Core
 {
@@ -56,6 +57,7 @@ namespace Exerussus.Nexus.Core
     /// редактора (старые сообщения после перезапуска не нужны). Ограничен по размеру;
     /// одинаковые сообщения подряд схлопываются в одно со счётчиком.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class NexusStatusLog
     {
         public const int Capacity = 50;

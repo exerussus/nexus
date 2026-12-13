@@ -14,6 +14,7 @@ using Exerussus.Nexus.Manifests;
 using Newtonsoft.Json;
 using UnityEditor;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Core
 {
@@ -59,6 +60,7 @@ namespace Exerussus.Nexus.Core
     /// пользователя), лимит запроса 1 МБ, таймаут чтения 3 с.</para>
     /// </remarks>
     [InitializeOnLoad]
+    [NoAutoStaticsCleanup]
     public static class NexusCliServer
     {
         private const int MaxRequestBytes = 1 << 20;

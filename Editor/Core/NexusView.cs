@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Exerussus.Nexus.Deployment;
 using Exerussus.Nexus.Manifests;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Core
 {
@@ -24,6 +25,7 @@ namespace Exerussus.Nexus.Core
     /// карта скрытых грузится из файла, пишется при изменении, <see cref="Changed"/>
     /// даёт окнам обновиться вживую.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class NexusView
     {
         public static event Action Changed;

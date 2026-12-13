@@ -5,12 +5,14 @@ using Exerussus.Nexus.Abstractions;
 using Exerussus.Nexus.Core;
 using UnityEditor;
 using UnityEditor.Build;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.UnityCommands
 {
     /// <summary>
     /// Настройки проекта: символы компиляции (defines) и поля ProjectSettings/*.asset через SerializedObject.
     /// </summary>
+    [NoAutoStaticsCleanup]
     internal static class ProjectSettingsCommands
     {
         /// <summary>Короткое имя → файл настроек.</summary>

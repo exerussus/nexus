@@ -738,7 +738,7 @@ namespace Exerussus.Nexus.Pages.EcsWorldTracker {
 
         public void Bind() {
             if (_bound) return; _bound = true;
-            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies()) {
+            foreach (var asm in UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()) {
                 _bridge = asm.GetType("Exerussus.EcsLite.EcsEditorBridge", false);
                 if (_bridge != null) break;
             }

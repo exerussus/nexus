@@ -1,9 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Theme
 {
     /// <summary>Реестр встроенных палитр (данные). Имя — ключ для выбора/персиста.</summary>
+    [NoAutoStaticsCleanup]
     public static class NexusPalettes
     {
         public static readonly NexusPalette Neon = NexusPalette.Neon();

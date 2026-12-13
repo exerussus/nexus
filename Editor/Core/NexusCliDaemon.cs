@@ -9,6 +9,7 @@ using Exerussus.Nexus.Abstractions;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Core
 {
@@ -25,6 +26,7 @@ namespace Exerussus.Nexus.Core
     /// ожидания старта впустую (хост dotnet просто не найдёт фреймворк и выйдет). Работает демон старее
     /// пакетного — его просят выйти и запускают новый; новее — не трогают (другой проект на свежем Nexus).
     /// </remarks>
+    [NoAutoStaticsCleanup]
     public static class NexusCliDaemon
     {
         /// <summary>Мажор .NET, под который собран демон (tfm в nexusd.runtimeconfig.json); новее — тоже годится.</summary>

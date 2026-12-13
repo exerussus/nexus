@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Exerussus.Nexus.Deployment;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Core
 {
@@ -14,6 +15,7 @@ namespace Exerussus.Nexus.Core
     /// <see cref="NexusSelectionStore"/>, окно открывается и берёт его при сборке. Состояния, кроме этих двух
     /// ссылок от окна, нет; фоновой работы нет.</para>
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class NexusNavigation
     {
         /// <summary>Встроенная страница «Nexus Health».</summary>

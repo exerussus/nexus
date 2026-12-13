@@ -2,6 +2,7 @@ using System.IO;
 using Exerussus.Nexus.Abstractions;
 using UnityEditor;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Theme
 {
@@ -12,6 +13,7 @@ namespace Exerussus.Nexus.Theme
     /// тут же тем же способом: пакет сборки → asmdef темы через AssetDatabase. Найденное кэшируется
     /// на домен; запасной путь НЕ кэшируется, чтобы после импорта ассетов поиск повторился.
     /// </summary>
+    [NoAutoStaticsCleanup]
     internal static class NexusThemePaths
     {
         private const string AsmdefName = "Exerussus.Nexus.Theme";

@@ -7,6 +7,7 @@ using Exerussus.Nexus.Deployment;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Core
 {
@@ -42,6 +43,7 @@ namespace Exerussus.Nexus.Core
     /// </summary>
     /// <remarks>Работает только вместе с сервером CLI (через задания): выключен CLI — задачи прерываются и стираются.</remarks>
     [InitializeOnLoad]
+    [NoAutoStaticsCleanup]
     public static class NexusCliTasks
     {
         public const string Kind = "task";

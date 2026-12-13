@@ -6,6 +6,7 @@ using System.Text;
 using Exerussus.Nexus.Abstractions;
 using UnityEditor;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 using Object = UnityEngine.Object;
 
 namespace Exerussus.Nexus.UnityCommands
@@ -15,6 +16,7 @@ namespace Exerussus.Nexus.UnityCommands
     /// на значение и разбор присваиваний <c>path=value</c>. Формат <see cref="Format"/> принимает <see cref="Set"/>.
     /// Запись — через ApplyModifiedProperties: Undo и переопределения префабов ведёт Unity. Без состояния.
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class SerializedAccess
     {
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;

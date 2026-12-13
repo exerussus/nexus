@@ -11,7 +11,7 @@ Nexus gives a Unity project one place to manage editor tools. Install the packag
 
 ## Quick start
 
-1. Open **Window → Package Manager** in **Unity 6.4 or later**. Choose **Install package from git URL** and enter `https://github.com/exerussus/nexus.git`.
+1. Open **Window → Package Manager** in **Unity 6.7 or later**. Choose **Install package from git URL** and enter `https://github.com/exerussus/nexus.git`.
 2. Open **Exerussus → Nexus → Manage**, enable **Logs**, and click **Apply**. Nexus deploys the selected plugin and Unity compiles it.
 3. Open **Exerussus → Nexus → Open** to use the deployed page. Use **Manage** whenever you want to enable or disable more plugins.
 

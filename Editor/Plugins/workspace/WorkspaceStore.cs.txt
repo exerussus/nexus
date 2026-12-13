@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Pages.Workspace
 {
@@ -12,6 +13,7 @@ namespace Exerussus.Nexus.Pages.Workspace
     /// <c>Context.GetUserConfigPath(...)</c>; формат — Newtonsoft (тянет самоссылающийся
     /// <see cref="WorkspaceEntry"/> без лимита глубины Unity-сериализатора).
     /// </summary>
+    [NoAutoStaticsCleanup]
     internal sealed class WorkspaceStore
     {
         public const float MinScale = 64f;

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Exerussus.AppCore.Signals;
 using UnityEditor;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Signals
 {
@@ -15,6 +16,7 @@ namespace Signals
     /// </para>
     /// </summary>
     [InitializeOnLoad]
+    [NoAutoStaticsCleanup]
     public static class SignalRegistry
     {
         public static SignalTimelineModel Model { get; private set; } = new();

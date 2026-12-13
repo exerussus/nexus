@@ -18,7 +18,7 @@ namespace Exerussus.Nexus.Core
             var direct = Type.GetType(typeName);
             if (direct != null) return direct;
 
-            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            foreach (var asm in UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies())
             {
                 var t = asm.GetType(typeName, throwOnError: false);
                 if (t != null) return t;

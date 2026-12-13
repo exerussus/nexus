@@ -4,6 +4,7 @@ using Exerussus.Nexus.Abstractions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace Exerussus.Nexus.Manifests
 {
@@ -16,6 +17,7 @@ namespace Exerussus.Nexus.Manifests
     /// Indented + стабильный порядок — чтобы git-дифф появлялся только при реальном
     /// изменении смысла. Запись атомарна (temp → replace).
     /// </summary>
+    [NoAutoStaticsCleanup]
     public static class JsonIo
     {
         public static readonly JsonSerializerSettings Settings = new JsonSerializerSettings

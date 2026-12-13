@@ -2,7 +2,7 @@
     "schemaVersion": 1,
     "guid": "a77f6e15-f655-4ef3-b777-4d27029766ff",
     "id": "scenarios",
-    "version": "2.0",
+    "version": "2.1",
     "typeName": "Exerussus.Nexus.Pages.Scenarios.ScenariosPage",
     "kind": "constitutive",
     "display": {

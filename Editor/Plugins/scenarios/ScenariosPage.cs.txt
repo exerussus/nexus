@@ -733,8 +733,8 @@ namespace Exerussus.Nexus.Pages.Scenarios
 
             // Probe без вызовов: просто есть ли сборка пакета в domain'е.
             bool found = false;
-            var assemblies = AppDomain.CurrentDomain.GetAssemblies();
-            for (int i = 0; i < assemblies.Length; i++)
+            var assemblies = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies();
+            for (int i = 0; i < assemblies.Count; i++)
             {
                 if (string.Equals(assemblies[i].GetName().Name, ScenarioEditorAssembly, StringComparison.Ordinal))
                 {
@@ -795,7 +795,7 @@ namespace Exerussus.Nexus.Pages.Scenarios
                 }
             }
 
-            menu.DropDown(anchor.worldBound, anchor, anchored: true);
+            menu.DropDown(anchor.worldBound, anchor, DropdownMenuSizeMode.Fixed);
         }
 
         private void SetEntryScenario(int index, string scenarioGuid)
